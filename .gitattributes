@@ -1,0 +1,12 @@
+* text=auto
+
+# Windows 批处理必须 CRLF，否则 cmd 解析会出问题
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制
+*.exe binary
+*.png binary
+
+# 数据文件不做换行规范化
+*.json -text

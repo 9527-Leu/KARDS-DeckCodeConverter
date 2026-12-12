@@ -1,0 +1,27 @@
+日本卡组 2
+Major power: Japan
+Ally: Soviet
+HQ: 特鲁克
+Japan:
+2x (1K) 光荣死亡
+2x (1K) 震洋特攻摩托艇
+2x (2K) 摧枯拉朽
+2x (2K) 猛袭
+2x (2K) 穷兵黩武
+1x (2K) 亡命之计
+3x (2K) 为了荣耀
+3x (3K) 包抄
+1x (3K) 如日方升
+1x (4K) 轰炸突袭
+1x (6K) 万岁冲锋
+2x (6K) 武士之刃
+2x (8K) 潜行突击
+2x (9K) 太阳帝国
+1x (10K) 至死方休
+1x (10K) 最后一搏
+Soviet:
+2x (1K) 暴露无遗
+2x (2K) 持续弹幕
+3x (2K) 焦土政策
+2x (3K) 巨人陨落
+%%34|5C5x63E8GWGZjjnP;5F5O5wE7gZmnp4thwmwXzp;5G6585;

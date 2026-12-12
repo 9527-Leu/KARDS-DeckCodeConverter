@@ -1,0 +1,167 @@
+{
+ "card_event_against_all_odds_daybreak": {
+  "name": "绝处逢生",
+  "k": 4,
+  "f": "Finland"
+ },
+ "card_event_behind_enemy_lines_daybreak": {
+  "name": "敌后破坏",
+  "k": 3,
+  "f": "Britain"
+ },
+ "card_event_bide_your_time_daybreak": {
+  "name": "伺机待发",
+  "k": 3,
+  "f": "Britain"
+ },
+ "card_event_cordial_invitation_daybreak": {
+  "name": "诚挚邀请",
+  "k": 2,
+  "f": "Britain"
+ },
+ "card_event_heavens_favor_daybreak": {
+  "name": "天佑征伐",
+  "k": 4,
+  "f": "Italy"
+ },
+ "card_event_only_through_blood_daybreak": {
+  "name": "唯有浴血",
+  "k": 4,
+  "f": "Soviet"
+ },
+ "card_event_press_the_advantage_daybreak": {
+  "name": "乘胜追击",
+  "k": 2,
+  "f": "USA"
+ },
+ "card_event_snow_reconnaissance_daybreak": {
+  "name": "雪地侦查",
+  "k": 1,
+  "f": "Finland"
+ },
+ "card_event_space_development_program_daybreak": {
+  "name": "空间开发计划",
+  "k": 4,
+  "f": "Germany"
+ },
+ "card_event_step_by_step_daybreak": {
+  "name": "拾级而上",
+  "k": 1,
+  "f": "Japan"
+ },
+ "card_unit_1er_marins_commandos_old": {
+  "name": "基弗突击队",
+  "k": 2,
+  "f": "France"
+ },
+ "card_unit_1st_airborne_old": {
+  "name": "第1伞兵旅",
+  "k": 1,
+  "f": "Britain"
+ },
+ "card_unit_2e_brigade_old": {
+  "name": "第2旅",
+  "k": 4,
+  "f": "France"
+ },
+ "card_unit_2e_rima_old": {
+  "name": "第2陆战团",
+  "k": 5,
+  "f": "France"
+ },
+ "card_unit_43e_regiment_motorise_old": {
+  "name": "第43摩托化步兵团",
+  "k": 6,
+  "f": "France"
+ },
+ "card_unit_48e_regiment_old": {
+  "name": "第48团",
+  "k": 2,
+  "f": "France"
+ },
+ "card_unit_5th_parachute_brigade_old": {
+  "name": "第5伞兵旅",
+  "k": 1,
+  "f": "Britain"
+ },
+ "card_unit_73e_regiment_infanterie_old": {
+  "name": "第73团",
+  "k": 1,
+  "f": "France"
+ },
+ "card_unit_assault_regiment_238th_daybreak": {
+  "name": "第238突击团",
+  "k": 3,
+  "f": "Germany"
+ },
+ "card_unit_caribbean_regiment_daybreak": {
+  "name": "加勒比团",
+  "k": 5,
+  "f": "Britain"
+ },
+ "card_unit_fallschirmjager_6th_daybreak": {
+  "name": "第6伞兵团",
+  "k": 3,
+  "f": "Germany"
+ },
+ "card_unit_flak_38_2cm_daybreak": {
+  "name": "2cmFlak38轻型高射炮",
+  "k": 1,
+  "f": "Germany"
+ },
+ "card_unit_french_p_36_old": {
+  "name": "柯蒂斯H75-C1",
+  "k": 3,
+  "f": "France"
+ },
+ "card_unit_fw_190_d_13_daybreak": {
+  "name": "Fw-190D-13",
+  "k": 5,
+  "f": "Germany"
+ },
+ "card_unit_golden_talon_division_daybreak": {
+  "name": "金爪师",
+  "k": 4,
+  "f": "USA"
+ },
+ "card_unit_guard_rifles_173rd_daybreak": {
+  "name": "近卫步兵第173团",
+  "k": 4,
+  "f": "Soviet"
+ },
+ "card_unit_infantry_138th_daybreak": {
+  "name": "步兵第百三十八联队",
+  "k": 4,
+  "f": "Japan"
+ },
+ "card_unit_lowland_division_52nd_daybreak": {
+  "name": "第52低地师",
+  "k": 5,
+  "f": "Britain"
+ },
+ "card_unit_mistel_2_daybreak": {
+  "name": "槲寄生Fw190F-8",
+  "k": 4,
+  "f": "Germany"
+ },
+ "card_unit_parachute_infantry_513th_daybreak": {
+  "name": "第513空降步兵团",
+  "k": 1,
+  "f": "USA"
+ },
+ "card_unit_ranger_battalion_1st_daybreak": {
+  "name": "第1游骑兵营",
+  "k": 0,
+  "f": "USA"
+ },
+ "card_unit_rifle_regiment_44th_daybreak": {
+  "name": "第44步兵团",
+  "k": 3,
+  "f": "Soviet"
+ },
+ "card_unit_zis_3_daybreak": {
+  "name": "ZiS-3",
+  "k": 3,
+  "f": "Soviet"
+ }
+}
