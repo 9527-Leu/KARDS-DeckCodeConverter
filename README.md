@@ -2,6 +2,8 @@
 
 **版本：v1.2** ｜ **作者：9527-L** ｜ **2026-12-12**
 
+**[⬇ 下载 exe（免安装，无需 Python）](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases/download/v1.2/kards-deck-convert-9527L-v1.2.exe)** ｜ [全部版本](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases)
+
 把 KARDS（彗星服）的卡组代码在 **4.5.6 ↔ 4.6.5** 两个版本之间互相转换，同时输出完整卡表（张数 / 费用 / 阵营 / 中文名）方便核对。
 
 ---
