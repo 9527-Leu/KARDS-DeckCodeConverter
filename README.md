@@ -1,10 +1,10 @@
 # KARDS 卡组代码跨版本转换器
 
-**版本：v1.2** ｜ **作者：9527-L** ｜ **2026-12-12**
+**版本：v1.3** ｜ **作者：9527-L** ｜ **2026-12-12**
 
-**[⬇ 下载 exe（免安装，无需 Python）](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases/download/v1.2/kards-deck-convert-9527L-v1.2.exe)** ｜ [全部版本](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases)
+**[⬇ 下载 exe（免安装，无需 Python）](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases/download/v1.3/kards-deck-convert-9527L-v1.3.exe)** ｜ [全部版本](https://github.com/9527-Leu/KARDS-DeckCodeConverter/releases)
 
-把 KARDS（彗星服）的卡组代码在 **4.5.6 ↔ 4.6.5** 两个版本之间互相转换，同时输出完整卡表（张数 / 费用 / 阵营 / 中文名）方便核对。
+把 KARDS（彗星服）的卡组代码在 **4.5.6 ↔ 4.6.5** 两个版本之间互相转换，同时输出完整卡表（张数 / 费用 / **稀有度与构筑上限** / 阵营 / 中文名）方便核对，并说明每处换码**不改会读成哪张卡**。
 
 ---
 
@@ -27,15 +27,42 @@
 
 ## 快速开始（不需要装 Python）
 
-1. 双击 `kards-deck-convert-9527L-v1.2.exe`
+1. 双击 `kards-deck-convert-9527L-v1.3.exe`
 2. 把游戏里导出的**整份卡组列表**直接粘进去（Ctrl+V）
 3. **不用按回车** —— 停约 1.5 秒，程序自动开始
+4. 转完会问「继续 / 退出」：直接粘下一份卡组就接着转，按回车结束
 
 输出包含三部分：
 
 - 转换后的新代码（可直接粘回游戏）
-- 完整卡表：序号 / 张数 / 费用 / 阵营 / 中文名
-- 换码明细：哪张卡从哪个码换到了哪个码
+- 完整卡表：张数 / 费用 / 稀有度与上限 / 中文名 / 短码
+- 换码明细：哪张卡从哪个码换到了哪个码，**不改会读成哪张卡**
+
+### 卡表怎么看
+
+```
+2x (1K) 光荣死亡        特殊 2  [5O]
+2x (1K) 震洋特攻摩托艇  限定 3  [zp]
+```
+
+`特殊 2` = 这张是特殊卡，构筑最多带 2 张。四档上限：
+
+| 稀有度 | 上限 |
+|---|---|
+| Standard 标准 | 4 张 |
+| Limited 限定 | 3 张 |
+| Special 特殊 | 2 张 |
+| Elite 精英 | 1 张 |
+
+超过上限的行尾会标 `!`，下面还会单独列出「稀有度超限 X 处」并说明该减几张。
+
+### 换码明细怎么看
+
+```
+GW -> HC   殊死抵抗  <- 不改会读成: 孤注一掷
+```
+
+左 = 旧码，右 = 新码。「不改会读成」指这段代码**原封不动**丢进新版客户端会被认成哪张卡 —— 这就是为什么必须转。两边相同时不打印这句。
 
 ### 支持的三种输入
 
@@ -56,24 +83,24 @@
 ## 命令行用法（装了 Python 的用户）
 
 ```bat
-python kards_deck_convert_v1.2.py "%%17|2L2Q...;...;ESEt;"
-python kards_deck_convert_v1.2.py --file deck.txt
-python kards_deck_convert_v1.2.py --file deck.txt --codes
-python kards_deck_convert_v1.2.py --reverse "%%17|...;...;37gW;"
-python kards_deck_convert_v1.2.py --stdin
-python kards_deck_convert_v1.2.py --about
+python kards_deck_convert_v1.3.py "%%17|2L2Q...;...;ESEt;"
+python kards_deck_convert_v1.3.py --file deck.txt
+python kards_deck_convert_v1.3.py --file deck.txt --codes
+python kards_deck_convert_v1.3.py --reverse "%%17|...;...;37gW;"
+python kards_deck_convert_v1.3.py --stdin
+python kards_deck_convert_v1.3.py --about
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `--file <txt>` | 从文件读（整份卡表或只有代码行都可以） |
 | `--stdin` | 从标准输入读，读到 EOF 或识别到合法代码即开始 |
-| `--codes` | 额外输出逐张换码明细 |
+| `--codes` | 卡表里同时显示每张卡的短码 |
 | `--reverse` | 反向（4.6.5 → 4.5.6）；只能转已有代码，不支持卡表反推 |
 | `--hq <总部>` | 补上总部（卡组代码本身不含总部） |
 | `--quiet` | 只输出结果代码 |
 
-Windows 下也可以直接双击 `convert-deck_v1.2.bat`，效果与 exe 相同（需要本机有 Python）。
+带参数运行时是**单次**处理；不带参数双击（或直接跑 `convert-deck_v1.3.bat`）才进交互模式，可以连续转多份。
 
 ---
 
@@ -100,8 +127,8 @@ Windows 下也可以直接双击 `convert-deck_v1.2.bat`，效果与 exe 相同�
 |---|---|
 | `importId_456.json` | 4.5.6 客户端 `deckCodeIDsTable2`：资产名 → 短码（2728 条） |
 | `importId_465.json` | 4.6.5 客户端 `deckCodeIDsTable2`：资产名 → 短码（2975 条） |
-| `catalogue_465.json` | 4.6.5 官方卡表（名称 / 费用 / 阵营） |
-| `diy_450.json` | 4.5.0 官方 DIY 卡表 |
+| `catalogue_465.json` | 4.6.5 官方卡表（名称 / 费用 / 阵营 / **稀有度**） |
+| `diy_450.json` | 4.5.0 官方 DIY 卡表（含稀有度） |
 | `names_zh_465.json` | 从客户端 11 个 `DIY_Cards.locres` 解析出的中文名（512 条） |
 | `names_extra_465.json` | 33 张新卡的补名（Daybreak / `_old` 克隆卡） |
 
@@ -114,6 +141,7 @@ Windows 下也可以直接双击 `convert-deck_v1.2.bat`，效果与 exe 相同�
 - **只覆盖 4.5.6 和 4.6.5**。游戏再升级，需要重新提取 pak 表并重新打包。
 - DIY 短码是**流水号**，服主每加一张卡后面的码就会整体后移。所以请用**对应版本**的表来转换。
 - `_old` 是旧克隆卡、`_bal` 是影子卡：同名时工具会优先跳到转正后的卡，影子卡不影响卡组。
+- 33 张 4.6.5 新卡（战火号召那批）没有公开的稀有度数据，卡表里显示 `?`，**不参与超限检查**。
 - 按卡名反推时，名字对不上的卡会在最后单列，**不会硬猜**。
 - 反向转换（`--reverse`）得到的码在 4.5.6 里合法，但不保证与当年的原码逐字节相同。
 
@@ -123,10 +151,10 @@ Windows 下也可以直接双击 `convert-deck_v1.2.bat`，效果与 exe 相同�
 
 ```
 KARDS-DeckCodeConverter/
-├─ kards-deck-convert-9527L-v1.2.exe     # 免安装，双击即用
-├─ kards_deck_convert_v1.2.py            # 源码
-├─ convert-deck_v1.2.bat                 # 有 Python 时的启动脚本
-├─ 使用说明-9527L-v1.2.txt               # 面向普通用户的图文说明
+├─ kards-deck-convert-9527L-v1.3.exe     # 免安装，双击即用
+├─ kards_deck_convert_v1.3.py            # 源码
+├─ convert-deck_v1.3.bat                 # 有 Python 时的启动脚本
+├─ 使用说明-9527L-v1.3.txt               # 面向普通用户的图文说明
 ├─ kards_data/                           # 从客户端 pak 提取的短码表与卡名表
 └─ examples/
    ├─ 示例-v1.2-德国卡组2.txt
@@ -137,8 +165,8 @@ KARDS-DeckCodeConverter/
 
 ```bat
 pip install pyinstaller
-pyinstaller --onefile --name kards-deck-convert-9527L-v1.2 ^
-  --add-data "<绝对路径>\kards_data;kards_data" kards_deck_convert_v1.2.py
+pyinstaller --onefile --name kards-deck-convert-9527L-v1.3 ^
+  --add-data "<绝对路径>\kards_data;kards_data" kards_deck_convert_v1.3.py
 ```
 
 `--add-data` 必须写**绝对路径**，否则相对 spec 目录会找不到数据。
@@ -147,6 +175,11 @@ pyinstaller --onefile --name kards-deck-convert-9527L-v1.2 ^
 
 ## 更新记录
 
+- **v1.3**（2026-12-12）
+  - 卡表标出**稀有度与构筑上限**（标准 4 / 限定 3 / 特殊 2 / 精英 1），超限单独提示该减几张
+  - 换码明细新增「**不改会读成哪张卡**」，一眼看出这处换码在纠正什么
+  - 交互模式支持**连续转多份卡组**，转完直接粘下一份，回车退出
+  - 修掉一个隐藏 bug：短码查不到名字时曾拿官网**过期** importId 兜底，会把别的卡名贴上来
 - **v1.2**（2026-12-12）
   - 粘贴模式改为「静默约 1.5 秒自动开始」，不再靠空行判断结束 —— 修复卡表 `HQ:` 下方空行导致内容被截断的问题
   - 修复程序结束瞬间窗口闪关

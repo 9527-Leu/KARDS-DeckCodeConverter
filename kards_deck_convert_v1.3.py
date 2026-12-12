@@ -21,15 +21,21 @@ KARDS 彗星服 卡组代码跨版本转换器 (4.5.6 <-> 4.6.5)
 
 用法
 ----
-    python kards_deck_convert_v1.2.py "%%17|2L2Q...;...;ESEt;"
-    python kards_deck_convert_v1.2.py --hq 但泽 "%%17|..."
-    python kards_deck_convert_v1.2.py --reverse "%%17|...;...;37gW;"
-    python kards_deck_convert_v1.2.py --file deck.txt
-    python kards_deck_convert_v1.2.py --file deck.txt      # 整份卡组列表(带不带 %% 都行)
+    python kards_deck_convert_v1.3.py "%%17|2L2Q...;...;ESEt;"
+    python kards_deck_convert_v1.3.py --hq 但泽 "%%17|..."
+    python kards_deck_convert_v1.3.py --reverse "%%17|...;...;37gW;"
+    python kards_deck_convert_v1.3.py --file deck.txt
+    python kards_deck_convert_v1.3.py --file deck.txt      # 整份卡组列表(带不带 %% 都行)
 
 直接双击 exe 时是粘贴模式, 可以整份卡组列表粘进去:
     日本卡组 2 / Major power: Japan / Ally: Soviet / HQ: ... / 2x (1K) 光荣死亡 ...
     末行带 %%34|...;...;... 就用它转; 没有 %% 行就按卡名反推新代码。
+    转完一个会问要不要再来一个, 直接粘下一份卡组即可, 输入 q / 空行退出。
+
+v1.3 新增
+    卡表标出稀有度与构筑上限: 标准 4 / 限定 3 / 特殊 2 / 精英 1, 超限单独提示
+    换码明细说清「不改会读成哪张卡」, 便于确认纠正是对的
+    交互模式可连续转多份卡组
 """
 
 import argparse
@@ -37,6 +43,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 # 打包成 exe 后数据被塞进临时解包目录, 所以优先认 sys._MEIPASS
 if getattr(sys, "frozen", False):
@@ -48,7 +55,7 @@ DATA = os.path.join(HERE, "kards_data")
 # ---- 署名 / 防伪标识 ----
 AUTHOR = "9527-L"
 TOOL_NAME = "kards_deck_convert"
-TOOL_VERSION = "1.2"
+TOOL_VERSION = "1.3"
 BUILD_DATE = "2026-12-12"
 
 
@@ -77,6 +84,27 @@ COUNTRIES = {
 }
 MULT = [1, 2, 3, 4]          # 4 个分组的倍数
 DECK_SIZE = 39               # 标准张数(不含总部)
+
+# 构筑上限: 稀有度决定同一张卡最多能带几张 (游戏规则)
+RARITY_LIMIT = {"Standard": 4, "Limited": 3, "Special": 2, "Elite": 1}
+RARITY_ZH = {"Standard": "标准", "Limited": "限定", "Special": "特殊", "Elite": "精英"}
+VARIANT_SUFFIX = ("_old", "_bal")     # 影子卡后缀, 稀有度/名字都继承本体
+
+
+def rarity_label(rarity):
+    """Standard -> '标准 4'; 认不出的稀有度返回 None"""
+    if rarity in RARITY_LIMIT:
+        return f"{RARITY_ZH[rarity]} {RARITY_LIMIT[rarity]}"
+    return None
+
+
+def _dw(s):
+    """字符串在等宽终端里的显示宽度(中文算 2)"""
+    return sum(2 if unicodedata.east_asian_width(c) in ("W", "F") else 1 for c in s or "")
+
+
+def _pad(s, width):
+    return (s or "") + " " * max(0, width - _dw(s or ""))
 
 
 def load_json(name):
@@ -135,14 +163,19 @@ class Codec:
         self._build_code_names()
 
     def _build_code_names(self):
-        """建立两张「代码 -> (名, 费, 阵营)」表, 外加一张「名字 -> 代码」(用于反推)
+        """建立两张「代码 -> (名, 费, 阵营, 稀有度)」表, 外加一张「名字 -> 代码」(用于反推)
            准绳是 pak 里的权威短码表; 官网表的码要先用「资产名后缀」验一遍才算数,
            因为官网表有十几张卡的码还停在旧版。
         """
         self.code2info_new, self.code2info_old = {}, {}
+        # 资产名 -> 信息: 这是最可靠的一层, 码变了名字也不会变
+        self.asset2info = {}
+        # 官网码与 pak 表一致时才收录, 用来兜底那些只有官网数据的卡
+        self.code2info_verified = {}
         best = {}
         # 1) 资产名已知的卡(DIY 为主): 代码直接来自 pak 表, 可信
         for key, info in self.names_by_key.items():
+            self.asset2info.setdefault(key, info)
             code = self.new_key2code.get(key)
             if code:
                 self.code2info_new.setdefault(code, info)
@@ -193,19 +226,45 @@ class Codec:
             code = self.new_key2code[asset]           # 码只认 pak 表, 官网表那条不用
             info = (name, j.get("kredits"), j.get("faction"), j.get("rarity"))
             self.code2info_new.setdefault(code, info)
+            self.asset2info.setdefault(asset, info)
+            if iid and iid == code:                  # 官网码与 pak 一致, 这条能信
+                self.code2info_verified.setdefault(code, info)
             self.name2code.setdefault(_norm_name(name), code)
 
+    def _variants(self, key):
+        """资产名的等价候选: 本体 + 去掉 _old/_bal 后的本体"""
+        if not key:
+            return []
+        out = [key]
+        for suf in VARIANT_SUFFIX:
+            if key.endswith(suf) and key[: -len(suf)] not in out:
+                out.append(key[: -len(suf)])
+        return out
+
     def info(self, code, table="new"):
-        """按目标版本的名字表查; 最后才用官网旧表兜底"""
+        """按目标版本查这张卡的 (名字, 费用, 阵营, 稀有度)。
+
+        顺序: 代码直查 -> pak 资产名 -> 影子卡剥离后缀 -> 官网已核实的码 -> 占位。
+        不能直接拿官网码表兜底 —— 官网有十几张卡的 importId 还停在旧版,
+        拿它兜底会把别的卡的名字贴上来 (旧版工具就吃过这个亏)。
+        """
         d = self.code2info_old if table == "old" else self.code2info_new
         hit = d.get(code)
         if hit:
             return hit
         code2key = self.old_code2key if table == "old" else self.new_code2key
-        key = code2key.get(code)
-        if key and key in self.names_by_key:
-            return self.names_by_key[key]
+        for cand in self._variants(code2key.get(code)):
+            got = self.asset2info.get(cand)
+            if got:
+                return got
+        got = self.code2info_verified.get(code)
+        if got:
+            return got
         return self.names_by_code.get(code, (f"[{code}]", "?", "?", "?"))
+
+    def would_read_as(self, code, reverse=False):
+        """这段源版本的码, 原封不动丢进目标版本会被读成哪张卡"""
+        return self.info(code, "old" if reverse else "new")
 
     # ---------- 卡组代码解析 ----------
     @staticmethod
@@ -336,9 +395,23 @@ def sort_rows(rows):
     return sorted(rows, key=kf)
 
 
-def render(rows, main, ally, hq, show_codes=False):
-    def tag(r):
-        return f"   [{r['code']}]" if show_codes else ""
+def render(rows, main, ally, hq, show_codes=False, show_rarity=True):
+    """卡表: 张数 (费用K) 卡名   稀有度 上限   [短码]   ! = 超限"""
+    name_w = max([_dw(r["name"]) for r in rows] + [0])
+    lab_w = 5                                  # "标准 4" 正好 5 格
+
+    def line(r):
+        k = r["kredits"]
+        s = f"{r['n']}x ({k if isinstance(k, int) else '?'}K) {_pad(r['name'], name_w)}"
+        if show_rarity:
+            lab = rarity_label(r.get("rarity"))
+            s += "  " + _pad(lab or "?", lab_w)
+        if show_codes:
+            s += f"  [{r['code']}]"
+        lim = RARITY_LIMIT.get(r.get("rarity"))
+        if lim and r["n"] > lim:
+            s += "  !"
+        return s.rstrip()
 
     lines = [f"Major power: {main}", f"Ally: {ally}"]
     if hq:
@@ -349,13 +422,23 @@ def render(rows, main, ally, hq, show_codes=False):
             continue
         lines.append(f"{fac}:")
         for r in sort_rows(sub):
-            lines.append(f"{r['n']}x ({r['kredits']}K) {r['name']}{tag(r)}")
+            lines.append(line(r))
     other = [r for r in rows if r["faction"] not in (main, ally)]
     if other:
         lines.append("Other:")
         for r in sort_rows(other):
-            lines.append(f"{r['n']}x ({r['kredits']}K) {r['name']}{tag(r)}")
+            lines.append(line(r))
     return "\n".join(lines)
+
+
+def over_limit(rows):
+    """超出构筑上限的卡: [(行, 上限)]"""
+    out = []
+    for r in rows:
+        lim = RARITY_LIMIT.get(r.get("rarity"))
+        if lim and r["n"] > lim:
+            out.append((r, lim))
+    return out
 
 
 # ---------------- 输入: 整份卡组列表也能吃 ----------------
@@ -532,63 +615,23 @@ def collect_stdin():
         lines.append(line)
     return "\n".join(lines)
 
+def _retry_paste(text, fname):
+    """一份输入啥也没认出来时, 给一次重粘机会"""
+    got = [x for x in text.splitlines() if x.strip()]
+    print()
+    print(f"  !! 只读到 {len(got)} 行，里面既没有 %% 代码，也没认出卡表行。")
+    if got:
+        print(f"     读到的最后一行是：{got[-1][:40]}")
+    if fname:
+        print(f"     检查一下 {fname} 里的内容。")
+        return text
+    print("     再粘一次试试（直接回车 / Ctrl+Z 退出）。")
+    again = collect_stdin()
+    return again if (extract_code(again) or parse_deck_list(again)[3]) else text
 
-def _run():
-    ap = argparse.ArgumentParser(description="KARDS 卡组代码跨版本转换 (4.5.6 <-> 4.6.5)")
-    ap.add_argument("code", nargs="?", help="卡组代码")
-    ap.add_argument("--file", help="从文本文件读取(自动找 %% 开头那行)")
-    ap.add_argument("--reverse", action="store_true", help="4.6.5 -> 4.5.6")
-    ap.add_argument("--hq", default="", help="总部名(可选)")
-    ap.add_argument("--quiet", action="store_true", help="只输出最终代码")
-    ap.add_argument("--codes", action="store_true", help="卡表里同时显示每张卡的短码")
-    ap.add_argument("--stdin", action="store_true",
-                    help="从标准输入读一行卡组代码(给 .bat 双击用, 绕开 cmd 把 | 当管道)")
-    ap.add_argument("--about", action="store_true", help="显示作者/版本信息")
-    a = ap.parse_args()
 
-    if a.about:
-        print(f"{TOOL_NAME}  v{TOOL_VERSION}   build {BUILD_DATE}")
-        print(f"author: {AUTHOR}")
-        print("KARDS 卡组代码跨版本转换 4.5.6 <-> 4.6.5（彗星服）")
-        return
-
-    # ---------- 1. 拿到输入: 命令行参数 / 文件 / 粘贴 ----------
-    code = a.code
-    if code and not a.file and not a.stdin and os.path.isfile(code):
-        # 把 .txt 拖到 exe 上: 参数是文件路径, 当成 --file
-        a.file, code = code, None
-        a.codes = True
-
-    text = ""
-    if a.file:
-        with open(a.file, encoding="utf-8", errors="replace") as f:
-            text = f.read()
-    elif not code:
-        if len(sys.argv) == 1 and not a.stdin:
-            # 双击 exe / 不带参数: 直接进粘贴模式
-            print("=" * 58)
-            print("  KARDS 卡组代码跨版本转换   4.5.6 <-> 4.6.5")
-            print(f"  v{TOOL_VERSION}   by {AUTHOR}")
-            print("=" * 58)
-            print()
-            print("  把整份卡组列表直接粘进来（末行带 %% 的那份最好）。")
-            print("  只粘代码那一行也行。粘完不用按回车，停一下就会自动开始。")
-            print()
-            a.codes = True
-        text = collect_stdin()
-        # 没认出任何东西时给一次重粘机会(粘贴被终端截断的情形)
-        if not extract_code(text) and not parse_deck_list(text)[3]:
-            got = [x for x in text.splitlines() if x.strip()]
-            print()
-            print(f"  !! 只读到 {len(got)} 行，里面既没有 %% 代码，也没认出卡表行。")
-            if got:
-                print(f"     读到的最后一行是：{got[-1][:40]}")
-            print("     再粘一次试试（直接回车 / Ctrl+Z 退出）。")
-            again = collect_stdin()
-            if extract_code(again) or parse_deck_list(again)[3]:
-                text = again
-
-    # ---------- 2. 先找现成的卡组代码 ----------
+def _handle(a, text, code):
+    """处理一份输入并打印结果。返回 False 表示这份没转成。"""
     if not code:
         code = extract_code(text)
 
@@ -605,31 +648,32 @@ def _run():
         try:
             new_code, stats = c.convert(code, reverse=a.reverse)
         except ValueError as e:
-            sys.exit(f"[错误] {e}\n       这行看起来不是卡组代码，卡组代码形如 %%17|2L2Q...;...;ESEt;")
+            print(f"[错误] {e}")
+            print("       这行看起来不是卡组代码，形如 %%17|2L2Q...;...;ESEt;")
+            return False
         if a.quiet:
             print(new_code)
-            return
+            return True
         src = "4.6.5" if a.reverse else "4.5.6"
         dst = "4.5.6" if a.reverse else "4.6.5"
     else:
-        # 没有 %% 行: 按卡名列表反推
         if not items:
-            if a.file:
-                sys.exit(f"[错误] {a.file} 里既没有 %% 卡组代码行, 也读不出卡表(形如 2x (1K) 光荣死亡)")
-            sys.exit("[错误] 没读到卡组代码, 也没读到卡表")
+            print("[错误] 没读到卡组代码，也没认出卡表行（形如 2x (1K) 光荣死亡）")
+            return False
         new_code, build_notes, unresolved = c.build_from_list(
             main_l, ally_l, hq_l, items, reverse=a.reverse)
         if not new_code:
-            sys.exit("[错误] " + (build_notes[0] if build_notes else "无法按卡名反推代码"))
+            print("[错误] " + (build_notes[0] if build_notes else "无法按卡名反推代码"))
+            return False
         stats = None
         if a.quiet:
             print(new_code)
-            return
-        src = "4.6.5" if not a.reverse else "4.5.6"
-        dst = src
+            return True
+        src = dst = "4.6.5" if not a.reverse else "4.5.6"
 
-    # ---------- 3. 输出 ----------
-    main_f, ally_f, rows, total = c.describe(new_code, "old" if a.reverse else "new")
+    # ---------- 输出 ----------
+    table = "old" if a.reverse else "new"
+    main_f, ally_f, rows, total = c.describe(new_code, table)
     if code:
         print(f"===== {src} -> {dst} =====")
         print(f"原代码: {code}")
@@ -647,13 +691,29 @@ def _run():
     print(f"--- 校验: 共 {total} 张 (标准 {DECK_SIZE}, 不含总部) ---")
     if total != DECK_SIZE:
         print(f"!! 张数不是 {DECK_SIZE}, 差 {DECK_SIZE - total:+d} 张")
+
+    over = over_limit(rows)
+    if over:
+        print()
+        print(f"!! 稀有度超限 {len(over)} 处"
+              "（构筑规则: 标准 4 / 限定 3 / 特殊 2 / 精英 1）")
+        for r, lim in over:
+            print(f"   {r['n']}x  {r['name']}   是{RARITY_ZH[r['rarity']]}卡，"
+                  f"最多 {lim} 张，应减 {r['n'] - lim} 张")
+
     if code:
         print(f"未变 {stats['unchanged']} 张, 换码 {len(stats['changed'])} 张")
         if stats["changed"]:
-            print("\n换码明细:")
+            print("\n换码明细（旧码 -> 新码）：")
+            pairs = []
             for old, new, key, g in stats["changed"]:
-                name = c.info(new, "old" if a.reverse else "new")[0]
-                print(f"  {old} -> {new}   ({name})   {key}")
+                name = c.info(new, table)[0]
+                wrong = c.would_read_as(old, reverse=a.reverse)[0]
+                pairs.append((old, new, name, wrong))
+            w = max(_dw(x[2]) for x in pairs)
+            for old, new, name, wrong in pairs:
+                tail = "" if wrong == name else f"  <- 不改会读成: {wrong}"
+                print(f"  {old} -> {new}   {_pad(name, w)}{tail}")
         if stats["dropped"]:
             print("\n目标版本已移除(需替换):")
             for old, key in stats["dropped"]:
@@ -677,9 +737,86 @@ def _run():
             hint = "去掉 --reverse" if a.reverse else "加上 --reverse"
             print(f"\n!! 疑似方向选错: {len(stray)} 张卡不属于 {main_f}/{ally_f} "
                   f"({', '.join(r['name'] for r in stray[:4])})")
-            print(f"   如果这段代码本来就是 {'4.5.6' if a.reverse else '4.6.5'} 的, 请试试 {hint} 再跑一次")
+            print(f"   如果这段代码本来就是 {'4.6.5' if a.reverse else '4.5.6'} 的, "
+                  f"请试试 {hint} 再跑一次")
 
     print(f"\n—— {TOOL_NAME} v{TOOL_VERSION}  by {AUTHOR} ——")
+    return True
+
+
+def _interactive_inputs():
+    """交互模式下反复产出输入; 用户回车 / q / Ctrl+Z 就结束。
+
+    用生成器而不是在主流程里写 while+break: 主流程只负责 for-each,
+    「读下一份 / 什么时候停」这些细节都收在这一个地方。
+    """
+    print("=" * 58)
+    print("  KARDS 卡组代码跨版本转换   4.5.6 <-> 4.6.5")
+    print(f"  v{TOOL_VERSION}   by {AUTHOR}")
+    print("=" * 58)
+    print()
+    print("  把整份卡组列表直接粘进来（末行带 %% 的那份最好）。")
+    print("  只粘代码那一行也行。粘完不用按回车，停一下就会自动开始。")
+    print()
+    n = 0
+    while True:
+        if n:
+            print()
+            print("  ── 继续: 直接粘下一份卡组   退出: 回车 ──")
+            print()
+        text = collect_stdin()
+        core = text.strip()
+        if not core or core.lower() in ("q", "quit", "exit"):
+            return
+        yield text
+        n += 1
+
+
+def _run():
+    ap = argparse.ArgumentParser(description="KARDS 卡组代码跨版本转换 (4.5.6 <-> 4.6.5)")
+    ap.add_argument("code", nargs="?", help="卡组代码")
+    ap.add_argument("--file", help="从文本文件读取(自动找 %% 开头那行)")
+    ap.add_argument("--reverse", action="store_true", help="4.6.5 -> 4.5.6")
+    ap.add_argument("--hq", default="", help="总部名(可选)")
+    ap.add_argument("--quiet", action="store_true", help="只输出最终代码")
+    ap.add_argument("--codes", action="store_true", help="卡表里同时显示每张卡的短码")
+    ap.add_argument("--stdin", action="store_true",
+                    help="从标准输入读(给 .bat 双击用, 绕开 cmd 把 | 当管道)")
+    ap.add_argument("--about", action="store_true", help="显示作者/版本信息")
+    a = ap.parse_args()
+
+    if a.about:
+        print(f"{TOOL_NAME}  v{TOOL_VERSION}   build {BUILD_DATE}")
+        print(f"author: {AUTHOR}")
+        print("KARDS 卡组代码跨版本转换 4.5.6 <-> 4.6.5（彗星服）")
+        print("卡表标注稀有度与构筑上限；换码明细说明不改会读成哪张卡")
+        return
+
+    code = a.code
+    if code and not a.file and not a.stdin and os.path.isfile(code):
+        # 把 .txt 拖到 exe 上: 参数是文件路径, 当成 --file
+        a.file, code = code, None
+        a.codes = True
+
+    # ---- 单次模式: 给了代码 / 文件 / 管道, 处理完就结束 ----
+    if a.file or a.stdin or code or not sys.stdin.isatty():
+        text = ""
+        if a.file:
+            with open(a.file, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        elif not code:
+            text = sys.stdin.read()
+        if text and not code and not extract_code(text) and not parse_deck_list(text)[3]:
+            text = _retry_paste(text, a.file)
+        _handle(a, text, code)
+        return
+
+    # ---- 交互模式: 转完一份可以接着粘下一份 ----
+    a.codes = True
+    for text in _interactive_inputs():
+        if not extract_code(text) and not parse_deck_list(text)[3]:
+            text = _retry_paste(text, None)
+        _handle(a, text, None)
 
 
 def _pause():

@@ -16,3 +16,6 @@ dist/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 二进制发布物走 Releases，不进仓库
+*.exe
